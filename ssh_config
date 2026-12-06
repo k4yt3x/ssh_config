@@ -1,71 +1,62 @@
-# Name: K4YT3X's Hardened OpenSSH Client Configuration
+# K4YT3X's Hardened OpenSSH Client Configuration
+# Licensed under the GNU General Public License Version 3 (GNU GPL v3).
+# Copyright 2020-2026 K4YT3X and contributors.
+#
 # Author: K4YT3X
-# Date Created: October 10, 2020
-# Last Updated: September, 2025
-
-# Licensed under the GNU General Public License Version 3 (GNU GPL v3),
-#   available at: https://www.gnu.org/licenses/gpl-3.0.txt
-# (C) 2020-2025 K4YT3X
-
-#Include /etc/ssh/ssh_config.d/*.conf
+#
+# Created: October 10, 2020
+# Updated: December 6, 2026
+# Target OpenSSH: 10.6
 
 Host *
+    ########## Cryptography ##########
 
-    # disable unnecessary forwardings
-    ForwardAgent no
-    ForwardX11 no
-    ForwardX11Trusted no
-    GatewayPorts no
-    Tunnel no
+    # Prefer ML-KEM/X25519; allow both SNTRUP/X25519 names for interoperability.
+    KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
 
-    # disable unnecessary authentication methods
-    ChallengeResponseAuthentication no
-    GSSAPIAuthentication no
-    HostbasedAuthentication no
-
-    # define authentication methods to be used
-    PasswordAuthentication yes
-    PubkeyAuthentication yes
-    PreferredAuthentications publickey,password
-
-    # disable pre-connection compression as it could cause security issues
-    Compression no
-
-    # in addition to checking a host's hostname, also check the host's IP address
-    #   this provides extra safety against DNS spoofing attacks
-    CheckHostIP yes
-
-    # ask the user if the user wants to accept the new host's host key
-    StrictHostKeyChecking ask
-
-    # hash the entries in the known_hosts file to prevent disclosure
-    #   of the file's content
-    HashKnownHosts yes
-
-    # explicitly define cryptography algorithms to avoid the use of weak algorithms
-    # AES-CTR and Chacha20-Poly1305 modes have been removed to mitigate the Terrapin attack
-    #   https://terrapin-attack.com/
+    # Prefer AES-256-GCM. Both GCM ciphers authenticate packets without a separate MAC.
     Ciphers aes256-gcm@openssh.com,aes128-gcm@openssh.com
-    HostKeyAlgorithms ssh-ed25519,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,rsa-sha2-256,rsa-sha2-256-cert-v01@openssh.com,rsa-sha2-512,rsa-sha2-512-cert-v01@openssh.com
+
+    # Allow only encrypt-then-MAC if a non-AEAD cipher is enabled.
     MACs hmac-sha2-512-etm@openssh.com,hmac-sha2-256-etm@openssh.com,umac-128-etm@openssh.com
 
-    # short moduli should be deactivated before enabling the use of diffie-hellman-group-exchange-sha256
-    #   see this link for more details: https://github.com/k4yt3x/sshd_config#deactivating-short-diffie-hellman-moduli
-    # AES-CTR and Chacha20-Poly1305 modes have been removed to mitigate the Terrapin attack
-    #   https://terrapin-attack.com/
-    # ecdh-sha2-nistp* algorithms have been removed due to concerns around NIST P-curves' design
-    #   https://github.com/jtesta/ssh-audit/issues/213#issuecomment-1774204745
-    KexAlgorithms sntrup761x25519-sha512@openssh.com,curve25519-sha256,curve25519-sha256@libssh.org,diffie-hellman-group18-sha512,diffie-hellman-group16-sha512
+    # Avoid sharing a compression context across channels.
+    Compression no
 
-    # do not send any local environment variables
-    #SendEnv
+    ########## Host Keys ##########
 
-    # send a keepalive message to the server when the session has been idle for 60 seconds
-    # this prevents/detects connection timeouts
-    ServerAliveInterval 60
+    # Prefer host certificates to raw keys, with hybrid signatures first in each group.
+    HostKeyAlgorithms ssh-mldsa44-ed25519-cert,ssh-ed25519-cert-v01@openssh.com,sk-ssh-ed25519-cert-v01@openssh.com,rsa-sha2-512-cert-v01@openssh.com,rsa-sha2-256-cert-v01@openssh.com,ssh-mldsa44-ed25519,ssh-ed25519,sk-ssh-ed25519@openssh.com,rsa-sha2-512,rsa-sha2-256
 
-    # increase the number of password retries
-    NumberOfPasswordPrompts 5
+    # Reject RSA host and user keys shorter than 3072 bits.
+    RequiredRSASize 3072
 
-    # display an ASCII art of the server's host key
+    # Prompt for unknown host keys and check the server's IP address against known_hosts.
+    StrictHostKeyChecking ask
+    CheckHostIP yes
+
+    # Hash hostnames on disk and display the host key's visual fingerprint at login.
+    HashKnownHosts yes
     VisualHostKey yes
+
+    ########## User Authentication ##########
+
+    # Try public keys before passwords.
+    PreferredAuthentications publickey,password
+    PubkeyAuthentication yes
+    PasswordAuthentication yes
+
+    # Disable keyboard-interactive prompts.
+    KbdInteractiveAuthentication no
+
+    ########## Forwarding and Sessions ##########
+
+    # Disable agent and X11 forwarding.
+    ForwardAgent no
+    ForwardX11 no
+
+    # Keep X11 forwarding untrusted when enabled with -X.
+    ForwardX11Trusted no
+
+    # Probe the server over the encrypted connection when it stops sending data.
+    ServerAliveInterval 60
